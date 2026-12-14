@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>南竿</title>
+    <title>馬祖</title>
     <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
     <style>
         :root {
@@ -62,52 +62,74 @@
             font-size: 12px;
             pointer-events: none;
         }
+
+        #fileWarning {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 16px 24px;
+            border-radius: 6px;
+            background: #b00020;
+            color: #fff;
+            font-size: 18px;
+            white-space: nowrap;
+        }
     </style>
 </head>
 
 <body>
     <main id="grid"></main>
+    <div id="fileWarning" hidden>[錯誤] 請透過 http:// 開啟本頁，直接開啟檔案會出現 YouTube 錯誤 153</div>
 
     <script>
         const u2html = "https://www.youtube.com/embed/";
 
-        // 由左到右、由上到下共 9 格；空字串代表空白格
-        var 地名 = [
+        // 由左到右、由上到下共 9 格
+        const 地名 = [
             "北竿機場候機室", "南竿機場出口", "南竿機場候機室",
             "東引中柱港", "東莒猛澳港", "西莒青帆港",
             "南竿福澳港", "北竿白沙港", "南竿議會",
         ];
-        var array = [
+        const array = [
             "EaUVZ49xKQ4", "o1k0wrJPuqA", "HwUzhqm259g",
             "d-uG7fiabCE", "pLg5ciR_EME", "R3geopUJojU",
-            "aPE6Otnf1VY", "xdZq0hLPYbg", "6GXK2XMGgUc",
+            "ZnvoIDtKpwM", "xdZq0hLPYbg", "6GXK2XMGgUc",
         ];
+
+        // YouTube 需要 HTTP Referer，file:// 不會送出
+        const 是本機檔案 = location.protocol === "file:";
+        if (是本機檔案) {
+            document.getElementById("fileWarning").hidden = false;
+            console.error("[錯誤] 目前以 file:// 開啟，YouTube 會回報錯誤 153");
+        }
 
         // 設置影片連結和地名標籤
         const grid = document.getElementById("grid");
         array.forEach((videoId, idx) => {
             const cell = document.createElement("div");
             cell.className = "video-wrapper";
-            grid.appendChild(cell);
-            if (!videoId) return;
 
             const iframe = document.createElement("iframe");
             iframe.id = "u" + idx;
             iframe.title = 地名[idx];
             iframe.allow = "autoplay; encrypted-media";
             iframe.referrerPolicy = "strict-origin-when-cross-origin";
-            iframe.src = `${u2html}${videoId}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&rel=0`;
+            if (!是本機檔案) {
+                iframe.src = `${u2html}${videoId}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&rel=0`;
+            }
 
             const label = document.createElement("div");
             label.className = "label";
             label.textContent = 地名[idx];
 
             cell.append(iframe, label);
+            grid.appendChild(cell);
         });
 
         function onYouTubeIframeAPIReady() {
+            if (是本機檔案) return;
             array.forEach((videoId, idx) => {
-                if (!videoId) return;
                 new YT.Player("u" + idx, {
                     events: {
                         onReady: onPlayerReady,
