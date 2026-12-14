@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>南竿</title>
+    <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+    <style>
+        :root {
+            --zoom: 1.2; /* 放大裁切倍率，1 = 不額外裁切 */
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(3, minmax(0, 1fr));
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+        }
+
+        .video-wrapper {
+            position: relative;
+            overflow: hidden;
+            container-type: size;
+        }
+
+        /* 維持 16:9 並覆蓋整個格子，不留黑邊 */
+        .video-wrapper iframe {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: max(100cqw, 100cqh * 16 / 9);
+            height: max(100cqh, 100cqw * 9 / 16);
+            border: 0;
+            transform: translate(-50%, -50%) scale(var(--zoom));
+        }
+
+        .label {
+            position: absolute;
+            right: 10px;
+            bottom: 10px;
+            padding: 5px;
+            border-radius: 3px;
+            background: rgba(0, 0, 0, 0.5);
+            color: #fff;
+            font-size: 12px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+    <main id="grid"></main>
+
+    <script>
+        const u2html = "https://www.youtube.com/embed/";
+
+        // 由左到右、由上到下共 9 格；空字串代表空白格
+        const 地名 = [
+            "南竿福澳港", "南竿議會", "大漢據點遠景",
+            "南竿鐵堡", "北海坑道", "東引遊客中心外平台",
+            "", "", "",
+        ];
+        const array = [
+            "ZnvoIDtKpwM", "6GXK2XMGgUc", "SIgwGSA9bx4",
+            "NVf3j-5I1Fk", "KpAsazSyB68", "vD26YEUBkJI",
+            "", "", "",
+        ];
+
+        // 設置影片連結和地名標籤
+        const grid = document.getElementById("grid");
+        array.forEach((videoId, idx) => {
+            const cell = document.createElement("div");
+            cell.className = "video-wrapper";
+            grid.appendChild(cell);
+            if (!videoId) return;
+
+            const iframe = document.createElement("iframe");
+            iframe.id = "u" + idx;
+            iframe.title = 地名[idx];
+            iframe.allow = "autoplay; encrypted-media";
+            iframe.referrerPolicy = "strict-origin-when-cross-origin";
+            iframe.src = `${u2html}${videoId}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&rel=0`;
+
+            const label = document.createElement("div");
+            label.className = "label";
+            label.textContent = 地名[idx];
+
+            cell.append(iframe, label);
+        });
+
+        function onYouTubeIframeAPIReady() {
+            array.forEach((videoId, idx) => {
+                if (!videoId) return;
+                new YT.Player("u" + idx, {
+                    events: {
+                        onReady: onPlayerReady,
+                        onError: (event) => console.error(`[錯誤] ${地名[idx]}（${videoId}）無法播放，代碼：${event.data}`),
+                    },
+                });
+            });
+        }
+
+        function onPlayerReady(event) {
+            event.target.mute();
+            event.target.playVideo();
+        }
+    </script>
+    <script src="https://www.youtube.com/iframe_api"></script>
+</body>
+
+</html>
