@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>馬祖</title>
-    <link rel="icon" href="/static/favicon.ico" type="image/x-icon">
+    <link rel="icon" href="static/favicon.ico" type="image/x-icon">
     <style>
         :root {
             --zoom: 1.2; /* 放大裁切倍率，1 = 不額外裁切 */
@@ -26,16 +26,15 @@
         }
 
         #grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            grid-template-rows: repeat(3, minmax(0, 1fr));
+            position: relative;
             width: 100vw;
             height: 100vh;
             height: 100dvh;
         }
 
+        /* 位置與大小由 排版() 以百分比設定 */
         .video-wrapper {
-            position: relative;
+            position: absolute;
             overflow: hidden;
             container-type: size;
         }
@@ -85,7 +84,7 @@
     <script>
         const u2html = "https://www.youtube.com/embed/";
 
-        // 由左到右、由上到下共 9 格
+        // 可填 1～9 支，由左到右、由上到下排列；空字串會自動略過
         const 地名 = [
             "北竿機場候機室", "南竿機場出口", "南竿機場候機室",
             "東引中柱港", "東莒猛澳港", "西莒青帆港",
@@ -97,6 +96,11 @@
             "ZnvoIDtKpwM", "xdZq0hLPYbg", "6GXK2XMGgUc",
         ];
 
+        const 影片 = array
+            .map((id, idx) => ({ id, name: 地名[idx] || "" }))
+            .filter((v) => v.id);
+        if (!影片.length) console.error("[錯誤] array 沒有任何影片 ID");
+
         // YouTube 需要 HTTP Referer，file:// 不會送出
         const 是本機檔案 = location.protocol === "file:";
         if (是本機檔案) {
@@ -106,34 +110,68 @@
 
         // 設置影片連結和地名標籤
         const grid = document.getElementById("grid");
-        array.forEach((videoId, idx) => {
+        影片.forEach(({ id, name }, idx) => {
             const cell = document.createElement("div");
             cell.className = "video-wrapper";
 
             const iframe = document.createElement("iframe");
             iframe.id = "u" + idx;
-            iframe.title = 地名[idx];
+            iframe.title = name;
             iframe.allow = "autoplay; encrypted-media";
             iframe.referrerPolicy = "strict-origin-when-cross-origin";
             if (!是本機檔案) {
-                iframe.src = `${u2html}${videoId}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&rel=0`;
+                iframe.src = `${u2html}${id}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&rel=0`;
             }
 
             const label = document.createElement("div");
             label.className = "label";
-            label.textContent = 地名[idx];
+            label.textContent = name;
 
             cell.append(iframe, label);
             grid.appendChild(cell);
         });
 
+        // 挑出裁切最少的列數，回傳每列的影片數，例如 5 支 → [3, 2]
+        function 計算版面(總數, 寬, 高) {
+            let 最佳 = { 分數: 0, 每列: [] };
+            for (let 列數 = 1; 列數 <= 總數; 列數++) {
+                const 每列 = Array.from({ length: 列數 }, (_, r) => Math.floor(總數 / 列數) + (r < 總數 % 列數 ? 1 : 0));
+                // 分數：各列影片可見比例的平均，1 代表完全不裁切
+                const 分數 = 每列.reduce((sum, 欄數) => {
+                    const 比例 = (寬 / 欄數) / (高 / 列數) / (16 / 9);
+                    return sum + Math.min(比例, 1 / 比例);
+                }, 0) / 列數;
+                if (分數 > 最佳.分數 + 1e-9) 最佳 = { 分數, 每列 };
+            }
+            return 最佳.每列;
+        }
+
+        // 只改樣式、不搬移節點，避免影片重新載入
+        function 排版() {
+            const 每列 = 計算版面(影片.length, grid.clientWidth, grid.clientHeight);
+            let idx = 0;
+            每列.forEach((欄數, r) => {
+                for (let c = 0; c < 欄數; c++) {
+                    Object.assign(grid.children[idx++].style, {
+                        left: `${c * 100 / 欄數}%`,
+                        top: `${r * 100 / 每列.length}%`,
+                        width: `${100 / 欄數}%`,
+                        height: `${100 / 每列.length}%`,
+                    });
+                }
+            });
+        }
+
+        window.addEventListener("resize", 排版);
+        排版();
+
         function onYouTubeIframeAPIReady() {
             if (是本機檔案) return;
-            array.forEach((videoId, idx) => {
+            影片.forEach(({ id, name }, idx) => {
                 new YT.Player("u" + idx, {
                     events: {
                         onReady: onPlayerReady,
-                        onError: (event) => console.error(`[錯誤] ${地名[idx]}（${videoId}）無法播放，代碼：${event.data}`),
+                        onError: (event) => console.error(`[錯誤] ${name}（${id}）無法播放，代碼：${event.data}`),
                     },
                 });
             });
@@ -148,3 +186,4 @@
 </body>
 
 </html>
+<!--<!DOCTYPE html><head><title>Matsu</title><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><link rel="icon" href="/static/favicon.ico" type="image/x-icon"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css"></head><body class="container-fluid"><div class="row"><div class="col-4"><iframe id="u0"></iframe></div><div class="col-4"><iframe id="u1"></iframe></div><div class="col-4"><iframe id="u2"></iframe></div></div><div class="row"><div class="col-4"><iframe id="u3"></iframe></div><div class="col-4"><iframe id="u4"></iframe></div><div class="col-4"><iframe id="u4" style="transform:scale(1)"></iframe></div><div class="col-4"><iframe id="u5"></iframe></div></div><div class="row"><div class="col-4"><iframe id="u6"></iframe></div><div class="col-4"><iframe id="u7"></iframe></div><div class="col-4"><iframe id="u8"></iframe></div></div><div class="row">[船班公告] {{ .shipBoards }}<p class="marquee">[最新消息] {{ .topNews }}　　　　[馬祖日報] {{ .matsuNews }}　　　　[熱門訊息] {{ .hotNews }}　　　　[馬祖開講] {{ .talks }}</p></div></body><style>* {background-color: #000000;overflow: hidden;border: none;}iframe {width: 33vw;height: 30vh;left: -0%;transform:scale(1.20)}.marquee {font-size: 35px;color: white;width: 1280px;margin: 0 auto;overflow: hidden;white-space: nowrap;box-sizing: border-box;animation: marquee {{ .speed }}s linear infinite;}.marquee:hover {animation-play-state: paused}/* Make it move */@keyframes marquee {0%   { text-indent: 100% }100% { text-indent: {{ .count }}em }}</style><script src="https://www.youtube.com/iframe_api"></script><script>var u2html = "https://www.youtube.com/embed/";var 南竿福澳港   = "g-UAUkDsRSs";var 北海坑道廣場 = "e4VJS-ZAJj4";var 北海坑道海邊 = "nMK1GUTjbbc";var 北竿議會角度 = "6GXK2XMGgUc";var 北竿白沙港   = "xdZq0hLPYbg";var 東莒猛澳港   = "pLg5ciR_EME";var 西莒青帆港   = "R3geopUJojU";var 東引中柱港   = "d-uG7fiabCE";var 東引中柱港2  = "kVdihwULHWE";var 南竿機場候機室 = "HwUzhqm259g";var 南竿機場出口   = "o1k0wrJPuqA";var 北竿機場候機室 = "EaUVZ49xKQ4";var array = [北竿機場候機室, 南竿機場出口 , 南竿機場候機室,東引中柱港,     東莒猛澳港,    西莒青帆港,南竿福澳港,   北竿白沙港,     北竿議會角度,];// var array = [南竿福澳港,  北竿白沙港,   東莒猛澳港,//              西莒青帆港,     ""    ,   東引中柱港2,//              北海坑道海邊,   ""    ,   北竿議會角度];for (var idx in array) {document.getElementById("u" + idx).src = u2html + array[idx] + "?enablejsapi=1&afmt=55";}// document.getElementById("u4").src = "/weather";// document.getElementById("u7").src = "/trends";function onYouTubeIframeAPIReady() {for (var idx in array) {new YT.Player("u" + idx, {events:{'onReady': onPlayerReady }});}}function onPlayerReady(event) {event.target.mute().playVideo();}</script></html>-->
